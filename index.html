@@ -1,0 +1,1992 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>UI走查差异检测工具</title>
+  <style>
+    :root {
+      --bg-0: #0b1320;
+      --bg-1: #121d2d;
+      --ink: #e6ebf5;
+      --ink-soft: #9aa7be;
+      --line: #2c3a50;
+      --card: rgba(17, 27, 42, 0.86);
+      --accent: #ff7a45;
+      --accent-soft: #3e2a20;
+      --ok: #2cd47f;
+      --warn: #ffc247;
+      --danger: #ff5c5c;
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.28);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+      background:
+        radial-gradient(circle at 10% 8%, #13263e 0%, transparent 34%),
+        radial-gradient(circle at 90% 12%, #1d2940 0%, transparent 30%),
+        linear-gradient(165deg, var(--bg-0), var(--bg-1));
+      min-height: 100vh;
+    }
+
+    .wrap {
+      width: min(1220px, 94vw);
+      margin: 26px auto 34px;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(28px, 3.6vw, 42px);
+      line-height: 1.08;
+      letter-spacing: 0.2px;
+    }
+
+    .sub {
+      margin: 0 0 20px;
+      color: var(--ink-soft);
+      font-size: 15px;
+    }
+
+    .panel {
+      background: var(--card);
+      backdrop-filter: blur(4px);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      padding: 18px;
+      margin-bottom: 16px;
+      animation: rise .38s ease both;
+    }
+
+    .uploader-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .file-box {
+      border: 1.5px dashed #3b4d68;
+      border-radius: 12px;
+      padding: 14px;
+      background: #101b2c;
+    }
+
+    .file-box h3 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+
+    .meta {
+      margin-top: 8px;
+      color: var(--ink-soft);
+      font-size: 13px;
+      min-height: 18px;
+    }
+
+    .upload-actions {
+      margin-top: 8px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .mini-btn {
+      width: auto;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid #334661;
+      background: #142136;
+      color: #d9e4f5;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mini-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto auto;
+      gap: 12px;
+      align-items: end;
+      margin-top: 14px;
+    }
+
+    label {
+      display: block;
+      font-size: 13px;
+      color: var(--ink-soft);
+      margin-bottom: 5px;
+    }
+
+    select, input[type="range"], input[type="file"], button {
+      width: 100%;
+    }
+
+    select, input[type="file"] {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #0f1827;
+      padding: 9px 10px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    button {
+      border: 0;
+      border-radius: 10px;
+      padding: 11px 14px;
+      cursor: pointer;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      transition: transform .16s ease, opacity .16s ease;
+    }
+
+    button:active { transform: translateY(1px); }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: #1a2638;
+      color: #d4deef;
+      border: 1px solid #334661;
+    }
+
+    .result-head {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .stat {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      background: #101a2a;
+    }
+
+    .stat small {
+      color: var(--ink-soft);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+    }
+
+    .stat strong { font-size: 22px; }
+
+    .help-tip-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .help-tip {
+      width: 16px;
+      height: 16px;
+      border-radius: 999px;
+      border: 1px solid #4a6283;
+      color: #b9c8df;
+      font-size: 11px;
+      display: inline-grid;
+      place-items: center;
+      cursor: help;
+      user-select: none;
+      background: #132033;
+      line-height: 1;
+    }
+
+    .help-tip-text {
+      position: absolute;
+      left: 22px;
+      top: -10px;
+      width: min(260px, 60vw);
+      border: 1px solid #3a4f6a;
+      background: #0f1827;
+      color: #d8e2f2;
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 12px;
+      line-height: 1.45;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity .15s ease, transform .15s ease;
+      z-index: 12;
+      box-shadow: 0 12px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    .help-tip-wrap:hover .help-tip-text,
+    .help-tip-wrap:focus-within .help-tip-text {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .viewer {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #101a2a;
+      padding: 10px;
+    }
+
+    .box h4 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #d6e0f0;
+    }
+
+    .image-stage {
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      border-radius: 8px;
+      border: 1px solid #2b3b51;
+      background:
+        linear-gradient(45deg, #162235 25%, transparent 25%) -8px 0/16px 16px,
+        linear-gradient(-45deg, #162235 25%, transparent 25%) -8px 0/16px 16px,
+        linear-gradient(45deg, transparent 75%, #162235 75%) -8px 0/16px 16px,
+        linear-gradient(-45deg, transparent 75%, #162235 75%) -8px 0/16px 16px,
+        #0e1724;
+      overflow: hidden;
+      display: grid;
+      place-items: center;
+    }
+
+    .image-stage img, .image-stage canvas {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    #diffCanvas {
+      cursor: zoom-in;
+    }
+
+    .issues {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+
+    .issues li {
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: #0f1827;
+      padding: 9px 10px;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .report-box {
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #0f1827;
+      padding: 10px;
+    }
+
+    .report-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    .report-head h4 {
+      margin: 0;
+      font-size: 14px;
+      color: #d6e0f0;
+    }
+
+    .report-content {
+      margin: 0;
+      white-space: pre-wrap;
+      line-height: 1.6;
+      font-size: 13px;
+      color: #c7d4e8;
+      font-family: "SFMono-Regular", "Menlo", "Consolas", monospace;
+    }
+
+    .audit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .audit-controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 10px;
+      align-items: end;
+      margin-top: 10px;
+    }
+
+    .audit-canvas {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      border: 1px solid #2b3b51;
+      background: #0e1724;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .audit-help {
+      margin-top: 8px;
+      color: var(--ink-soft);
+      font-size: 12px;
+    }
+
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      margin-right: 7px;
+      font-weight: 700;
+      font-size: 11px;
+      vertical-align: middle;
+    }
+
+    .t-danger { background: #3d1f27; color: #ff8c8c; }
+    .t-warn { background: #3b2e16; color: #ffd070; }
+    .t-ok { background: #143325; color: #68e8ab; }
+
+    .hint {
+      margin-top: 10px;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .sensitivity-note {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #b4c3db;
+    }
+
+    .preview-tip {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--ink-soft);
+    }
+
+    .modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(4, 8, 16, 0.82);
+      display: none;
+      place-items: center;
+      z-index: 1000;
+      padding: 18px;
+    }
+
+    .modal.open {
+      display: grid;
+    }
+
+    .modal-card {
+      width: min(1200px, 96vw);
+      height: min(90vh, 900px);
+      border: 1px solid #324963;
+      border-radius: 14px;
+      background: #0f1827;
+      overflow: hidden;
+      display: grid;
+      grid-template-rows: auto 1fr;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.36);
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 12px;
+      border-bottom: 1px solid #2d415b;
+      color: #d7e1f0;
+      font-size: 14px;
+    }
+
+    .modal-body {
+      background: #08111d;
+      display: grid;
+      place-items: center;
+      overflow: auto;
+      padding: 10px;
+    }
+
+    .modal-body img {
+      max-width: 100%;
+      max-height: 100%;
+      display: block;
+      object-fit: contain;
+    }
+
+    .modal-close {
+      border: 1px solid #345173;
+      border-radius: 8px;
+      background: #17263b;
+      color: #d7e1f0;
+      padding: 6px 10px;
+      width: auto;
+    }
+
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 980px) {
+      .uploader-grid, .viewer, .controls, .result-head {
+        grid-template-columns: 1fr;
+      }
+      .image-stage { aspect-ratio: 4 / 3; }
+    }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>UI 走查差异检测</h1>
+    <p class="sub">上传设计稿与开发截图，点击开始后自动输出差异热力图、相似度和问题摘要。</p>
+
+    <section class="panel">
+      <div class="uploader-grid">
+        <article class="file-box">
+          <h3>1) 设计稿图片</h3>
+          <input id="designInput" type="file" accept="image/*" />
+          <div class="upload-actions">
+            <button id="captureDesignBtn" class="mini-btn" type="button">截图并填充</button>
+          </div>
+          <div id="designMeta" class="meta">未选择文件</div>
+        </article>
+        <article class="file-box">
+          <h3>2) 开发截图</h3>
+          <input id="devInput" type="file" accept="image/*" />
+          <div class="upload-actions">
+            <button id="captureDevBtn" class="mini-btn" type="button">截图并填充</button>
+          </div>
+          <div id="devMeta" class="meta">未选择文件</div>
+        </article>
+      </div>
+
+      <div class="controls">
+        <div>
+          <label for="fitMode">对齐模式</label>
+          <select id="fitMode">
+            <option value="stretch">拉伸到同尺寸（严格比对）</option>
+            <option value="contain">等比居中（比例更安全）</option>
+          </select>
+        </div>
+        <div>
+          <label for="threshold">差异敏感度（当前：<span id="thVal">38</span>）</label>
+          <input id="threshold" type="range" min="5" max="100" step="1" value="38" />
+          <div id="sensitivityNote" class="sensitivity-note">标准模式：适合大多数场景，能平衡漏检和误报。</div>
+        </div>
+        <button id="compareBtn" class="btn-primary" disabled>开始比对</button>
+        <button id="downloadBtn" class="btn-secondary" disabled>导出差异图 PNG</button>
+      </div>
+      <p class="hint">提示：两张图比例差异较大时，建议使用“等比居中”。</p>
+    </section>
+
+    <section class="panel">
+      <div class="result-head">
+        <div class="stat">
+          <small>
+            相似度评分
+            <span class="help-tip-wrap">
+              <span class="help-tip" tabindex="0">?</span>
+              <span class="help-tip-text">基于像素差异计算的视觉相似度。100% 表示几乎一致，80%-95% 为轻微偏差，低于 80% 通常说明布局或样式存在明显差异。</span>
+            </span>
+          </small>
+          <strong id="scoreText">--</strong>
+        </div>
+        <div class="stat">
+          <small>差异像素</small>
+          <strong id="diffPixelText">--</strong>
+        </div>
+        <div class="stat">
+          <small>比对画布尺寸</small>
+          <strong id="sizeText">--</strong>
+        </div>
+      </div>
+
+      <div class="viewer">
+        <article class="box">
+          <h4>设计稿与开发图（上下对照）</h4>
+          <div class="image-stage"><img id="designPreview" alt="设计稿预览" /></div>
+          <div class="image-stage" style="margin-top: 8px;"><img id="devPreview" alt="开发图预览" /></div>
+        </article>
+        <article class="box">
+          <h4>差异热力图</h4>
+          <div class="image-stage"><canvas id="diffCanvas"></canvas></div>
+          <p class="preview-tip">已自动标注热点区域（编号 1-4），点击热力图可在当前页面放大查看。</p>
+        </article>
+      </div>
+
+      <article class="box" style="margin-top: 10px;">
+        <h4>问题摘要</h4>
+        <ul id="issueList" class="issues">
+          <li><span class="tag t-ok">就绪</span>请上传两张图片后点击“开始比对”。</li>
+        </ul>
+      </article>
+
+      <article class="report-box" style="margin-top: 10px;">
+        <div class="report-head">
+          <h4>走查报告</h4>
+          <button id="copyReportBtn" class="btn-secondary" style="width:auto;padding:8px 12px;">复制报告</button>
+        </div>
+        <pre id="reportContent" class="report-content">暂无报告。请上传图片后点击“开始比对”。</pre>
+      </article>
+
+      <article class="report-box" style="margin-top: 10px;">
+        <div class="report-head">
+          <h4>规则走查模式（尺寸无关）</h4>
+        </div>
+        <div class="audit-controls">
+          <div>
+            <label for="ruleType">检查规则</label>
+            <select id="ruleType">
+              <option value="icon">Icon 是否正确</option>
+              <option value="radius">圆角是否一致</option>
+              <option value="spacing">组件间距是否一致</option>
+              <option value="spacing_auto">文案与输入框间距（自动识别）</option>
+              <option value="button_auto">按钮样式一致性（自动识别）</option>
+              <option value="text_style">字号/字重一致性（自动识别）</option>
+              <option value="text">文案内容是否一致（OCR）</option>
+              <option value="missing">元素缺失/多出检测（基础）</option>
+            </select>
+          </div>
+          <button id="clearMarksBtn" class="btn-secondary">清空标注</button>
+          <button id="runRuleBtn" class="btn-primary">执行规则检查</button>
+        </div>
+        <p id="auditHelp" class="audit-help">请先完成一次比对，再在两侧画布框选区域。当前规则：Icon（左右各框选 1 个区域）。</p>
+        <div class="audit-grid">
+          <article class="box">
+            <h4>设计图标注区</h4>
+            <canvas id="designAuditCanvas" class="audit-canvas"></canvas>
+          </article>
+          <article class="box">
+            <h4>开发图标注区</h4>
+            <canvas id="devAuditCanvas" class="audit-canvas"></canvas>
+          </article>
+        </div>
+        <ul id="ruleResultList" class="issues" style="margin-top:10px;">
+          <li><span class="tag t-ok">就绪</span>完成比对后，在标注区框选目标组件，再执行规则检查。</li>
+        </ul>
+      </article>
+    </section>
+  </main>
+
+  <aside id="diffModal" class="modal" aria-hidden="true">
+    <section class="modal-card">
+      <header class="modal-head">
+        <strong>差异图大图预览</strong>
+        <button id="closeModalBtn" class="modal-close">关闭</button>
+      </header>
+      <div class="modal-body">
+        <img id="modalDiffImage" alt="差异图大图预览" />
+      </div>
+    </section>
+  </aside>
+
+  <script>
+    const designInput = document.getElementById("designInput");
+    const devInput = document.getElementById("devInput");
+    const captureDesignBtn = document.getElementById("captureDesignBtn");
+    const captureDevBtn = document.getElementById("captureDevBtn");
+    const designMeta = document.getElementById("designMeta");
+    const devMeta = document.getElementById("devMeta");
+    const compareBtn = document.getElementById("compareBtn");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const copyReportBtn = document.getElementById("copyReportBtn");
+    const runRuleBtn = document.getElementById("runRuleBtn");
+    const clearMarksBtn = document.getElementById("clearMarksBtn");
+    const ruleType = document.getElementById("ruleType");
+    const auditHelp = document.getElementById("auditHelp");
+    const designAuditCanvas = document.getElementById("designAuditCanvas");
+    const devAuditCanvas = document.getElementById("devAuditCanvas");
+    const ruleResultList = document.getElementById("ruleResultList");
+    const thresholdInput = document.getElementById("threshold");
+    const thresholdValue = document.getElementById("thVal");
+    const sensitivityNote = document.getElementById("sensitivityNote");
+    const fitMode = document.getElementById("fitMode");
+    const designPreview = document.getElementById("designPreview");
+    const devPreview = document.getElementById("devPreview");
+    const diffCanvas = document.getElementById("diffCanvas");
+    const diffModal = document.getElementById("diffModal");
+    const closeModalBtn = document.getElementById("closeModalBtn");
+    const modalDiffImage = document.getElementById("modalDiffImage");
+    const issueList = document.getElementById("issueList");
+    const scoreText = document.getElementById("scoreText");
+    const diffPixelText = document.getElementById("diffPixelText");
+    const sizeText = document.getElementById("sizeText");
+    const reportContent = document.getElementById("reportContent");
+
+    let designImg = null;
+    let devImg = null;
+    let lastDiffReady = false;
+    let latestReport = "";
+    let normalizedDesignCanvas = null;
+    let normalizedDevCanvas = null;
+    let designRects = [];
+    let devRects = [];
+    let drawState = null;
+    let tesseractReady = false;
+    let tesseractLoading = null;
+
+    function fmt(n) {
+      return n.toLocaleString("zh-CN");
+    }
+
+    function getSensitivityText(value) {
+      if (value <= 20) return "极严格：会标出非常细小的差异，适合精修阶段。";
+      if (value <= 35) return "严格模式：能发现较多细节差异，但误报会略增。";
+      if (value <= 55) return "标准模式：适合大多数场景，能平衡漏检和误报。";
+      if (value <= 75) return "宽松模式：忽略小差异，重点关注明显问题。";
+      return "极宽松：只关注大差异，适合快速粗查。";
+    }
+
+    function updateSensitivityNote() {
+      const v = Number(thresholdInput.value);
+      sensitivityNote.textContent = getSensitivityText(v);
+    }
+
+    function updateReadyState() {
+      compareBtn.disabled = !(designImg && devImg);
+    }
+
+    function loadAsImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = reject;
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => resolve(img);
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function loadAsImageFromDataUrl(dataUrl) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = dataUrl;
+      });
+    }
+
+    async function captureScreenFrame() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) {
+        throw new Error("当前浏览器不支持截图功能。");
+      }
+      const stream = await navigator.mediaDevices.getDisplayMedia({
+        video: { cursor: "always" },
+        audio: false
+      });
+      try {
+        const video = document.createElement("video");
+        video.srcObject = stream;
+        video.muted = true;
+        video.playsInline = true;
+        await video.play();
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        const w = video.videoWidth || 1280;
+        const h = video.videoHeight || 720;
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(video, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL("image/png");
+        const img = await loadAsImageFromDataUrl(dataUrl);
+        return { img, dataUrl, width: w, height: h };
+      } finally {
+        stream.getTracks().forEach((t) => t.stop());
+      }
+    }
+
+    function setCapturedImage(target, payload, sourceName) {
+      if (target === "design") {
+        designImg = payload.img;
+        designPreview.src = payload.dataUrl;
+        designMeta.textContent = `${sourceName} | ${payload.width} x ${payload.height}`;
+      } else {
+        devImg = payload.img;
+        devPreview.src = payload.dataUrl;
+        devMeta.textContent = `${sourceName} | ${payload.width} x ${payload.height}`;
+      }
+      updateReadyState();
+    }
+
+    async function handleCapture(target) {
+      const btn = target === "design" ? captureDesignBtn : captureDevBtn;
+      const meta = target === "design" ? designMeta : devMeta;
+      const defaultText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "截图中...";
+      try {
+        const result = await captureScreenFrame();
+        setCapturedImage(target, result, "屏幕截图");
+      } catch (err) {
+        meta.textContent = err && err.message ? `截图失败：${err.message}` : "截图失败，请重试。";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = defaultText;
+      }
+    }
+
+    function renderIssueList(items) {
+      issueList.innerHTML = "";
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        const tag = document.createElement("span");
+        tag.className = `tag ${item.level === "danger" ? "t-danger" : item.level === "warn" ? "t-warn" : "t-ok"}`;
+        tag.textContent = item.level === "danger" ? "严重" : item.level === "warn" ? "注意" : "正常";
+        li.appendChild(tag);
+        li.appendChild(document.createTextNode(item.text));
+        issueList.appendChild(li);
+      });
+    }
+
+    function renderRuleResults(items) {
+      ruleResultList.innerHTML = "";
+      items.forEach((item) => {
+        const li = document.createElement("li");
+        const tag = document.createElement("span");
+        tag.className = `tag ${item.level === "danger" ? "t-danger" : item.level === "warn" ? "t-warn" : "t-ok"}`;
+        tag.textContent = item.level === "danger" ? "严重" : item.level === "warn" ? "注意" : "正常";
+        li.appendChild(tag);
+        li.appendChild(document.createTextNode(item.text));
+        ruleResultList.appendChild(li);
+      });
+    }
+
+    function getRuleLimit(type) {
+      if (type === "spacing") return 2;
+      if (type === "spacing_auto") return 1;
+      if (type === "button_auto") return 1;
+      if (type === "text_style") return 1;
+      if (type === "missing") return 1;
+      if (type === "text") return 1;
+      return 1;
+    }
+
+    function updateAuditHelp() {
+      const type = ruleType.value;
+      if (type === "spacing") {
+        auditHelp.textContent = "当前规则：组件间距（左右各框选 2 个组件区域，尽量同一行或同一列）。";
+      } else if (type === "spacing_auto") {
+        auditHelp.textContent = "当前规则：文案与输入框间距自动识别（左右各框选 1 块，需同时包含文案和输入框）。";
+      } else if (type === "button_auto") {
+        auditHelp.textContent = "当前规则：按钮样式（左右各框选 1 块，建议包含一个完整按钮）。";
+      } else if (type === "text_style") {
+        auditHelp.textContent = "当前规则：字号/字重（左右各框选 1 个文本区域，尽量不要带图标）。";
+      } else if (type === "radius") {
+        auditHelp.textContent = "当前规则：圆角（左右各框选 1 个组件，建议框住组件并带少量背景）。";
+      } else if (type === "text") {
+        auditHelp.textContent = "当前规则：文案 OCR（左右各框选 1 个文字区域，尽量只包含文字）。";
+      } else if (type === "missing") {
+        auditHelp.textContent = "当前规则：元素缺失/多出（左右各框选 1 个同范围区域，建议是同一模块）。";
+      } else {
+        auditHelp.textContent = "当前规则：Icon（左右各框选 1 个图标区域）。";
+      }
+    }
+
+    function getCanvasPoint(canvas, event) {
+      const rect = canvas.getBoundingClientRect();
+      const sx = canvas.width / rect.width;
+      const sy = canvas.height / rect.height;
+      return {
+        x: Math.max(0, Math.min(canvas.width - 1, Math.round((event.clientX - rect.left) * sx))),
+        y: Math.max(0, Math.min(canvas.height - 1, Math.round((event.clientY - rect.top) * sy)))
+      };
+    }
+
+    function normalizeRect(rect, maxW, maxH) {
+      const x = Math.max(0, Math.min(maxW - 1, Math.min(rect.x1, rect.x2)));
+      const y = Math.max(0, Math.min(maxH - 1, Math.min(rect.y1, rect.y2)));
+      const w = Math.max(1, Math.min(maxW - x, Math.abs(rect.x2 - rect.x1)));
+      const h = Math.max(1, Math.min(maxH - y, Math.abs(rect.y2 - rect.y1)));
+      return { x, y, w, h };
+    }
+
+    function drawRectOverlay(ctx, rects, currentRect) {
+      ctx.save();
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(ctx.canvas.width, ctx.canvas.height) / 260));
+      ctx.font = `${Math.max(12, Math.round(Math.min(ctx.canvas.width, ctx.canvas.height) / 42))}px sans-serif`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      rects.forEach((r, idx) => {
+        ctx.strokeStyle = "#56b6ff";
+        ctx.fillStyle = "rgba(86,182,255,0.15)";
+        ctx.fillRect(r.x, r.y, r.w, r.h);
+        ctx.strokeRect(r.x, r.y, r.w, r.h);
+        ctx.fillStyle = "#56b6ff";
+        ctx.fillText(String(idx + 1), r.x + 4, r.y + 4);
+      });
+      if (currentRect) {
+        const rr = normalizeRect(currentRect, ctx.canvas.width, ctx.canvas.height);
+        ctx.strokeStyle = "#ffc247";
+        ctx.fillStyle = "rgba(255,194,71,0.14)";
+        ctx.fillRect(rr.x, rr.y, rr.w, rr.h);
+        ctx.strokeRect(rr.x, rr.y, rr.w, rr.h);
+      }
+      ctx.restore();
+    }
+
+    function redrawAuditCanvas(side, currentRect) {
+      const canvas = side === "design" ? designAuditCanvas : devAuditCanvas;
+      const ctx = canvas.getContext("2d");
+      const source = side === "design" ? normalizedDesignCanvas : normalizedDevCanvas;
+      const rects = side === "design" ? designRects : devRects;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (source) ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+      drawRectOverlay(ctx, rects, currentRect);
+    }
+
+    function syncAuditCanvasSize() {
+      if (!normalizedDesignCanvas || !normalizedDevCanvas) return;
+      const w = normalizedDesignCanvas.width;
+      const h = normalizedDesignCanvas.height;
+      designAuditCanvas.width = w;
+      designAuditCanvas.height = h;
+      devAuditCanvas.width = w;
+      devAuditCanvas.height = h;
+      redrawAuditCanvas("design");
+      redrawAuditCanvas("dev");
+    }
+
+    function attachDrawHandlers(canvas, side) {
+      canvas.addEventListener("pointerdown", (event) => {
+        if (!normalizedDesignCanvas) return;
+        const p = getCanvasPoint(canvas, event);
+        drawState = { side, x1: p.x, y1: p.y, x2: p.x, y2: p.y };
+        redrawAuditCanvas(side, drawState);
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (!drawState || drawState.side !== side) return;
+        const p = getCanvasPoint(canvas, event);
+        drawState.x2 = p.x;
+        drawState.y2 = p.y;
+        redrawAuditCanvas(side, drawState);
+      });
+      canvas.addEventListener("pointerup", () => {
+        if (!drawState || drawState.side !== side) return;
+        const targetRects = side === "design" ? designRects : devRects;
+        const limit = getRuleLimit(ruleType.value);
+        const rr = normalizeRect(drawState, canvas.width, canvas.height);
+        if (rr.w > 6 && rr.h > 6) {
+          targetRects.push(rr);
+          if (targetRects.length > limit) targetRects.shift();
+        }
+        drawState = null;
+        redrawAuditCanvas(side);
+      });
+      canvas.addEventListener("pointerleave", () => {
+        if (!drawState || drawState.side !== side) return;
+        drawState = null;
+        redrawAuditCanvas(side);
+      });
+    }
+
+    function cropGrayData(sourceCanvas, rect, outW = 64, outH = 64) {
+      const tmp = document.createElement("canvas");
+      tmp.width = outW;
+      tmp.height = outH;
+      const tx = tmp.getContext("2d", { willReadFrequently: true });
+      tx.drawImage(sourceCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, outW, outH);
+      const data = tx.getImageData(0, 0, outW, outH).data;
+      const out = new Float32Array(outW * outH);
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+        out[p] = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      }
+      return out;
+    }
+
+    function corrScore(a, b) {
+      const n = a.length;
+      let ma = 0, mb = 0;
+      for (let i = 0; i < n; i += 1) { ma += a[i]; mb += b[i]; }
+      ma /= n; mb /= n;
+      let num = 0, da = 0, db = 0;
+      for (let i = 0; i < n; i += 1) {
+        const xa = a[i] - ma;
+        const xb = b[i] - mb;
+        num += xa * xb;
+        da += xa * xa;
+        db += xb * xb;
+      }
+      const den = Math.sqrt(da * db) || 1;
+      return Math.max(-1, Math.min(1, num / den));
+    }
+
+    function estimateCornerRadius(sourceCanvas, rect) {
+      const tmp = document.createElement("canvas");
+      tmp.width = rect.w;
+      tmp.height = rect.h;
+      const tx = tmp.getContext("2d", { willReadFrequently: true });
+      tx.drawImage(sourceCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, rect.w, rect.h);
+      const img = tx.getImageData(0, 0, rect.w, rect.h).data;
+      const patch = Math.max(6, Math.floor(Math.min(rect.w, rect.h) / 4));
+
+      function colorAt(x, y) {
+        const i = (y * rect.w + x) * 4;
+        return [img[i], img[i + 1], img[i + 2]];
+      }
+      function dist(c1, c2) {
+        return Math.abs(c1[0] - c2[0]) + Math.abs(c1[1] - c2[1]) + Math.abs(c1[2] - c2[2]);
+      }
+      function cornerDepth(corner) {
+        let bg;
+        if (corner === 0) bg = colorAt(0, 0);
+        if (corner === 1) bg = colorAt(rect.w - 1, 0);
+        if (corner === 2) bg = colorAt(0, rect.h - 1);
+        if (corner === 3) bg = colorAt(rect.w - 1, rect.h - 1);
+        let depth = 0;
+        for (let d = 0; d < patch; d += 1) {
+          let x = d, y = d;
+          if (corner === 1) x = rect.w - 1 - d;
+          if (corner === 2) y = rect.h - 1 - d;
+          if (corner === 3) { x = rect.w - 1 - d; y = rect.h - 1 - d; }
+          if (dist(colorAt(x, y), bg) > 36) {
+            depth = d;
+            break;
+          }
+          depth = d;
+        }
+        return depth;
+      }
+      const depths = [cornerDepth(0), cornerDepth(1), cornerDepth(2), cornerDepth(3)];
+      const avgDepth = depths.reduce((s, v) => s + v, 0) / depths.length;
+      return Math.max(0, Math.round(avgDepth * 1.2));
+    }
+
+    function calcGap(r1, r2) {
+      const c1x = r1.x + r1.w / 2;
+      const c1y = r1.y + r1.h / 2;
+      const c2x = r2.x + r2.w / 2;
+      const c2y = r2.y + r2.h / 2;
+      const overlapY = Math.min(r1.y + r1.h, r2.y + r2.h) - Math.max(r1.y, r2.y);
+      const overlapX = Math.min(r1.x + r1.w, r2.x + r2.w) - Math.max(r1.x, r2.x);
+      if (overlapY > 0) {
+        const gapX = Math.max(0, Math.max(r1.x, r2.x) - Math.min(r1.x + r1.w, r2.x + r2.w));
+        return { axis: "horizontal", value: gapX };
+      }
+      if (overlapX > 0) {
+        const gapY = Math.max(0, Math.max(r1.y, r2.y) - Math.min(r1.y + r1.h, r2.y + r2.h));
+        return { axis: "vertical", value: gapY };
+      }
+      const dist = Math.hypot(c1x - c2x, c1y - c2y);
+      return { axis: "distance", value: Math.round(dist) };
+    }
+
+    function getCropCanvas(sourceCanvas, rect) {
+      const out = document.createElement("canvas");
+      out.width = Math.max(1, rect.w);
+      out.height = Math.max(1, rect.h);
+      const ox = out.getContext("2d");
+      ox.drawImage(sourceCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, out.width, out.height);
+      return out;
+    }
+
+    async function ensureTesseract() {
+      if (tesseractReady && window.Tesseract) return true;
+      if (tesseractLoading) return tesseractLoading;
+      tesseractLoading = new Promise((resolve) => {
+        const script = document.createElement("script");
+        script.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js";
+        script.onload = () => {
+          tesseractReady = Boolean(window.Tesseract);
+          resolve(tesseractReady);
+        };
+        script.onerror = () => {
+          tesseractReady = false;
+          resolve(false);
+        };
+        document.head.appendChild(script);
+      });
+      return tesseractLoading;
+    }
+
+    function normalizeTextForCompare(text) {
+      return text
+        .toLowerCase()
+        .replace(/\s+/g, "")
+        .replace(/[，。！？；：,.!?;:()\[\]{}'"`~\-_/\\|<>@#$%^&*+=]/g, "");
+    }
+
+    function levenshteinDistance(a, b) {
+      const n = a.length;
+      const m = b.length;
+      const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0));
+      for (let i = 0; i <= n; i += 1) dp[i][0] = i;
+      for (let j = 0; j <= m; j += 1) dp[0][j] = j;
+      for (let i = 1; i <= n; i += 1) {
+        for (let j = 1; j <= m; j += 1) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
+        }
+      }
+      return dp[n][m];
+    }
+
+    async function runOCRCompare(designRect, devRect) {
+      const ok = await ensureTesseract();
+      if (!ok || !window.Tesseract) {
+        return [{ level: "warn", text: "OCR 引擎加载失败。请联网后重试，或暂时使用手动文案检查。" }];
+      }
+      const worker = await window.Tesseract.createWorker("chi_sim+eng");
+      try {
+        const dCanvas = getCropCanvas(normalizedDesignCanvas, designRect);
+        const vCanvas = getCropCanvas(normalizedDevCanvas, devRect);
+        const dTextRaw = (await worker.recognize(dCanvas)).data.text || "";
+        const vTextRaw = (await worker.recognize(vCanvas)).data.text || "";
+        const dText = normalizeTextForCompare(dTextRaw);
+        const vText = normalizeTextForCompare(vTextRaw);
+        if (!dText && !vText) {
+          return [{ level: "warn", text: "未识别到有效文字。请框选更清晰的文本区域后重试。" }];
+        }
+        const dist = levenshteinDistance(dText, vText);
+        const base = Math.max(1, Math.max(dText.length, vText.length));
+        const sim = Math.max(0, 1 - dist / base);
+        const score = sim * 100;
+        const level = score < 70 ? "danger" : score < 88 ? "warn" : "ok";
+        const previewD = dTextRaw.trim().replace(/\s+/g, " ").slice(0, 42) || "(空)";
+        const previewV = vTextRaw.trim().replace(/\s+/g, " ").slice(0, 42) || "(空)";
+        const line1 = level === "danger"
+          ? `文案一致度 ${score.toFixed(1)}%，存在明显文本差异。`
+          : level === "warn"
+            ? `文案一致度 ${score.toFixed(1)}%，存在部分差异。`
+            : `文案一致度 ${score.toFixed(1)}%，文本基本一致。`;
+        return [
+          { level, text: line1 },
+          { level: "ok", text: `设计识别：${previewD}` },
+          { level: "ok", text: `开发识别：${previewV}` }
+        ];
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    function edgeComponentCount(sourceCanvas, rect) {
+      const w = Math.max(32, Math.min(512, rect.w));
+      const h = Math.max(32, Math.min(512, rect.h));
+      const tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      const tx = tmp.getContext("2d", { willReadFrequently: true });
+      tx.drawImage(sourceCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, w, h);
+      const data = tx.getImageData(0, 0, w, h).data;
+      const gray = new Float32Array(w * h);
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+        gray[p] = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      }
+      const edge = new Uint8Array(w * h);
+      let sum = 0;
+      for (let y = 0; y < h - 1; y += 1) {
+        for (let x = 0; x < w - 1; x += 1) {
+          const i = y * w + x;
+          const gx = Math.abs(gray[i] - gray[i + 1]);
+          const gy = Math.abs(gray[i] - gray[i + w]);
+          const g = gx + gy;
+          sum += g;
+          edge[i] = g;
+        }
+      }
+      const avg = sum / (w * h);
+      const th = Math.max(18, avg * 1.3);
+      for (let i = 0; i < edge.length; i += 1) edge[i] = edge[i] > th ? 1 : 0;
+
+      const visited = new Uint8Array(w * h);
+      const minArea = Math.max(10, Math.round((w * h) * 0.0012));
+      let count = 0;
+      for (let i = 0; i < edge.length; i += 1) {
+        if (!edge[i] || visited[i]) continue;
+        const q = [i];
+        visited[i] = 1;
+        let area = 0;
+        while (q.length) {
+          const cur = q.pop();
+          area += 1;
+          const x = cur % w;
+          const y = Math.floor(cur / w);
+          const n1 = cur - 1;
+          const n2 = cur + 1;
+          const n3 = cur - w;
+          const n4 = cur + w;
+          if (x > 0 && edge[n1] && !visited[n1]) { visited[n1] = 1; q.push(n1); }
+          if (x < w - 1 && edge[n2] && !visited[n2]) { visited[n2] = 1; q.push(n2); }
+          if (y > 0 && edge[n3] && !visited[n3]) { visited[n3] = 1; q.push(n3); }
+          if (y < h - 1 && edge[n4] && !visited[n4]) { visited[n4] = 1; q.push(n4); }
+        }
+        if (area >= minArea) count += 1;
+      }
+      return count;
+    }
+
+    function getBoxRegionText(box, region) {
+      const cx = (box.x + box.w / 2 - region.x) / Math.max(1, region.w);
+      const cy = (box.y + box.h / 2 - region.y) / Math.max(1, region.h);
+      const h = cx < 0.33 ? "左侧" : cx > 0.66 ? "右侧" : "中间";
+      const v = cy < 0.33 ? "顶部" : cy > 0.66 ? "底部" : "中部";
+      return `${v}${h}`;
+    }
+
+    function matchComponentBoxes(designBoxes, devBoxes, region) {
+      const matchedDev = new Set();
+      const unmatchedDesign = [];
+      const diag = Math.hypot(region.w, region.h) || 1;
+
+      designBoxes.forEach((db) => {
+        let bestIdx = -1;
+        let bestScore = Infinity;
+        const dCx = db.x + db.w / 2;
+        const dCy = db.y + db.h / 2;
+        for (let i = 0; i < devBoxes.length; i += 1) {
+          if (matchedDev.has(i)) continue;
+          const vb = devBoxes[i];
+          const vCx = vb.x + vb.w / 2;
+          const vCy = vb.y + vb.h / 2;
+          const distNorm = Math.hypot(dCx - vCx, dCy - vCy) / diag;
+          const wDiff = Math.abs(db.w - vb.w) / Math.max(1, Math.max(db.w, vb.w));
+          const hDiff = Math.abs(db.h - vb.h) / Math.max(1, Math.max(db.h, vb.h));
+          const sizeNorm = (wDiff + hDiff) * 0.5;
+          const score = distNorm * 0.75 + sizeNorm * 0.25;
+          if (score < bestScore) {
+            bestScore = score;
+            bestIdx = i;
+          }
+        }
+        if (bestIdx >= 0 && bestScore <= 0.18) {
+          matchedDev.add(bestIdx);
+        } else {
+          unmatchedDesign.push(db);
+        }
+      });
+
+      const unmatchedDev = devBoxes.filter((_, idx) => !matchedDev.has(idx));
+      return { unmatchedDesign, unmatchedDev };
+    }
+
+    function runMissingExtraCompare(designRect, devRect) {
+      const designBoxes = detectComponentBoxes(normalizedDesignCanvas, designRect);
+      const devBoxes = detectComponentBoxes(normalizedDevCanvas, devRect);
+      const c1 = designBoxes.length || edgeComponentCount(normalizedDesignCanvas, designRect);
+      const c2 = devBoxes.length || edgeComponentCount(normalizedDevCanvas, devRect);
+      const diff = c2 - c1;
+      const base = Math.max(1, c1);
+      const ratio = Math.abs(diff) / base;
+      const level = ratio > 0.35 ? "danger" : ratio > 0.18 ? "warn" : "ok";
+      const result = [];
+      let summary = `结构元素估计：设计 ${c1} 个，开发 ${c2} 个。`;
+      if (level === "danger") {
+        summary += diff > 0 ? "开发图疑似多出元素较多。" : "开发图疑似缺失元素较多。";
+      } else if (level === "warn") {
+        summary += diff > 0 ? "开发图可能有额外元素。" : "开发图可能有缺失元素。";
+      } else {
+        summary += "元素数量基本一致。";
+      }
+      result.push({ level, text: summary });
+
+      if (designBoxes.length && devBoxes.length) {
+        const { unmatchedDesign, unmatchedDev } = matchComponentBoxes(designBoxes, devBoxes, designRect);
+        unmatchedDesign.slice(0, 3).forEach((box, idx) => {
+          result.push({
+            level: "danger",
+            text: `疑似缺失 #${idx + 1}：${getBoxRegionText(box, designRect)}，约 ${Math.round(box.w)}x${Math.round(box.h)}px。`
+          });
+        });
+        unmatchedDev.slice(0, 3).forEach((box, idx) => {
+          result.push({
+            level: "warn",
+            text: `疑似多出 #${idx + 1}：${getBoxRegionText(box, devRect)}，约 ${Math.round(box.w)}x${Math.round(box.h)}px。`
+          });
+        });
+        if (!unmatchedDesign.length && !unmatchedDev.length) {
+          result.push({ level: "ok", text: "未检测到明确的缺失/多出元素位置。" });
+        }
+      } else {
+        result.push({ level: "warn", text: "当前区域特征不足，无法定位具体缺失位置。建议框选更清晰、更聚焦的模块区域。" });
+      }
+
+      return result;
+    }
+
+    function detectComponentBoxes(sourceCanvas, rect) {
+      const w = Math.max(48, Math.min(640, rect.w));
+      const h = Math.max(48, Math.min(640, rect.h));
+      const scaleX = rect.w / w;
+      const scaleY = rect.h / h;
+      const tmp = document.createElement("canvas");
+      tmp.width = w;
+      tmp.height = h;
+      const tx = tmp.getContext("2d", { willReadFrequently: true });
+      tx.drawImage(sourceCanvas, rect.x, rect.y, rect.w, rect.h, 0, 0, w, h);
+      const data = tx.getImageData(0, 0, w, h).data;
+      const gray = new Float32Array(w * h);
+      for (let i = 0, p = 0; i < data.length; i += 4, p += 1) {
+        gray[p] = 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      }
+      const edge = new Uint8Array(w * h);
+      let sum = 0;
+      for (let y = 1; y < h - 1; y += 1) {
+        for (let x = 1; x < w - 1; x += 1) {
+          const i = y * w + x;
+          const g = Math.abs(gray[i - 1] - gray[i + 1]) + Math.abs(gray[i - w] - gray[i + w]);
+          edge[i] = g;
+          sum += g;
+        }
+      }
+      const avg = sum / (w * h);
+      const th = Math.max(18, avg * 1.2);
+      for (let i = 0; i < edge.length; i += 1) edge[i] = edge[i] > th ? 1 : 0;
+
+      const visited = new Uint8Array(w * h);
+      const minArea = Math.max(16, Math.round((w * h) * 0.0014));
+      const boxes = [];
+      for (let i = 0; i < edge.length; i += 1) {
+        if (!edge[i] || visited[i]) continue;
+        const q = [i];
+        visited[i] = 1;
+        let area = 0;
+        let minX = w, minY = h, maxX = 0, maxY = 0;
+        while (q.length) {
+          const cur = q.pop();
+          area += 1;
+          const x = cur % w;
+          const y = Math.floor(cur / w);
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          const n1 = cur - 1;
+          const n2 = cur + 1;
+          const n3 = cur - w;
+          const n4 = cur + w;
+          if (x > 0 && edge[n1] && !visited[n1]) { visited[n1] = 1; q.push(n1); }
+          if (x < w - 1 && edge[n2] && !visited[n2]) { visited[n2] = 1; q.push(n2); }
+          if (y > 0 && edge[n3] && !visited[n3]) { visited[n3] = 1; q.push(n3); }
+          if (y < h - 1 && edge[n4] && !visited[n4]) { visited[n4] = 1; q.push(n4); }
+        }
+        if (area < minArea) continue;
+        const bw = maxX - minX + 1;
+        const bh = maxY - minY + 1;
+        if (bw < 6 || bh < 6) continue;
+        boxes.push({
+          x: rect.x + Math.round(minX * scaleX),
+          y: rect.y + Math.round(minY * scaleY),
+          w: Math.max(1, Math.round(bw * scaleX)),
+          h: Math.max(1, Math.round(bh * scaleY))
+        });
+      }
+      return boxes;
+    }
+
+    async function detectLabelAndInput(sourceCanvas, rect) {
+      const ok = await ensureTesseract();
+      if (!ok || !window.Tesseract) return null;
+      const worker = await window.Tesseract.createWorker("chi_sim+eng");
+      try {
+        const crop = getCropCanvas(sourceCanvas, rect);
+        const result = await worker.recognize(crop);
+        const words = (result.data.words || [])
+          .filter((w) => (w.confidence || 0) >= 35 && (w.text || "").trim().length > 0)
+          .map((w) => ({
+            text: w.text,
+            x: Math.max(0, Math.round(w.bbox.x0)),
+            y: Math.max(0, Math.round(w.bbox.y0)),
+            w: Math.max(1, Math.round(w.bbox.x1 - w.bbox.x0)),
+            h: Math.max(1, Math.round(w.bbox.y1 - w.bbox.y0))
+          }));
+        if (!words.length) return null;
+
+        const minY = Math.min(...words.map((w) => w.y));
+        const lineH = Math.max(12, Math.round(words.reduce((s, w) => s + w.h, 0) / words.length));
+        const labelWords = words.filter((w) => w.y <= minY + Math.round(lineH * 1.4));
+        if (!labelWords.length) return null;
+        const labelBoxLocal = {
+          x: Math.min(...labelWords.map((w) => w.x)),
+          y: Math.min(...labelWords.map((w) => w.y)),
+          w: Math.max(...labelWords.map((w) => w.x + w.w)) - Math.min(...labelWords.map((w) => w.x)),
+          h: Math.max(...labelWords.map((w) => w.y + w.h)) - Math.min(...labelWords.map((w) => w.y))
+        };
+        const labelBox = {
+          x: rect.x + labelBoxLocal.x,
+          y: rect.y + labelBoxLocal.y,
+          w: labelBoxLocal.w,
+          h: labelBoxLocal.h
+        };
+
+        const comps = detectComponentBoxes(sourceCanvas, rect);
+        const candidates = comps.filter((b) =>
+          b.y >= labelBox.y + labelBox.h - 1 &&
+          b.w >= Math.max(24, Math.round(rect.w * 0.18)) &&
+          b.h >= Math.max(12, Math.round(rect.h * 0.05))
+        );
+        if (!candidates.length) return null;
+        candidates.sort((a, b) => a.y - b.y);
+        const inputBox = candidates[0];
+        const gap = Math.max(0, inputBox.y - (labelBox.y + labelBox.h));
+        return { labelBox, inputBox, gap };
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    async function runAutoLabelInputSpacing(designRect, devRect) {
+      const d = await detectLabelAndInput(normalizedDesignCanvas, designRect);
+      const v = await detectLabelAndInput(normalizedDevCanvas, devRect);
+      if (!d || !v) {
+        return [{ level: "warn", text: "自动识别失败。请框选更清晰、同时包含“文案+输入框”的区域。" }];
+      }
+      const diff = Math.abs(d.gap - v.gap);
+      const base = Math.max(10, Math.min(d.inputBox.h, v.inputBox.h));
+      const rel = (diff / base) * 100;
+      const level = rel > 14 ? "danger" : rel > 7 ? "warn" : "ok";
+      const text = level === "danger"
+        ? `文案到输入框间距差异较大：设计 ${d.gap}px，开发 ${v.gap}px（差 ${diff}px，约 ${rel.toFixed(1)}%）。`
+        : level === "warn"
+          ? `文案到输入框间距存在偏差：设计 ${d.gap}px，开发 ${v.gap}px（差 ${diff}px，约 ${rel.toFixed(1)}%）。`
+          : `文案到输入框间距基本一致：设计 ${d.gap}px，开发 ${v.gap}px。`;
+      return [{ level, text }];
+    }
+
+    function rectArea(r) {
+      return r.w * r.h;
+    }
+
+    function meanGrayInRect(sourceCanvas, rect) {
+      const tmp = getCropCanvas(sourceCanvas, rect);
+      const tx = tmp.getContext("2d", { willReadFrequently: true });
+      const data = tx.getImageData(0, 0, tmp.width, tmp.height).data;
+      let sum = 0;
+      const n = tmp.width * tmp.height;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += 0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2];
+      }
+      return n ? sum / n : 0;
+    }
+
+    function detectButtonCandidate(sourceCanvas, rect) {
+      const comps = detectComponentBoxes(sourceCanvas, rect)
+        .filter((b) => b.w >= 28 && b.h >= 12)
+        .sort((a, b) => rectArea(b) - rectArea(a));
+      if (!comps.length) return null;
+      const bestByShape = comps.find((b) => {
+        const ratio = b.w / Math.max(1, b.h);
+        return ratio >= 1.6 && ratio <= 10;
+      });
+      return bestByShape || comps[0];
+    }
+
+    function estimateBorderContrast(sourceCanvas, box) {
+      const border = Math.max(1, Math.round(Math.min(box.w, box.h) * 0.08));
+      const inner = {
+        x: box.x + border,
+        y: box.y + border,
+        w: Math.max(1, box.w - border * 2),
+        h: Math.max(1, box.h - border * 2)
+      };
+      const outerMean = meanGrayInRect(sourceCanvas, box);
+      const innerMean = meanGrayInRect(sourceCanvas, inner);
+      return Math.abs(outerMean - innerMean);
+    }
+
+    function analyzeButtonStyle(sourceCanvas, regionRect) {
+      const button = detectButtonCandidate(sourceCanvas, regionRect);
+      if (!button) return null;
+      const radius = estimateCornerRadius(sourceCanvas, button);
+      const borderContrast = estimateBorderContrast(sourceCanvas, button);
+      return {
+        box: button,
+        width: button.w,
+        height: button.h,
+        radius,
+        borderContrast
+      };
+    }
+
+    function compareButtonStyle(d, v) {
+      const widthDiff = Math.abs(d.width - v.width);
+      const heightDiff = Math.abs(d.height - v.height);
+      const radiusDiff = Math.abs(d.radius - v.radius);
+      const borderDiff = Math.abs(d.borderContrast - v.borderContrast);
+      const sizeBase = Math.max(10, Math.min(d.height, v.height));
+      const sizeRel = ((widthDiff + heightDiff) / sizeBase) * 100;
+      const score = sizeRel * 0.45 + radiusDiff * 5 + borderDiff * 0.5;
+      const level = score > 35 ? "danger" : score > 18 ? "warn" : "ok";
+      const text = level === "danger"
+        ? `按钮样式差异较大：尺寸差 ${widthDiff}x${heightDiff}px，圆角差 ${radiusDiff}px，边框差异明显。`
+        : level === "warn"
+          ? `按钮样式有偏差：尺寸差 ${widthDiff}x${heightDiff}px，圆角差 ${radiusDiff}px。`
+          : `按钮样式基本一致：尺寸和圆角匹配度较高。`;
+      return [{ level, text }];
+    }
+
+    async function analyzeTextStyle(sourceCanvas, rect) {
+      const ok = await ensureTesseract();
+      if (!ok || !window.Tesseract) return null;
+      const worker = await window.Tesseract.createWorker("chi_sim+eng");
+      try {
+        const crop = getCropCanvas(sourceCanvas, rect);
+        const res = await worker.recognize(crop);
+        const words = (res.data.words || [])
+          .filter((w) => (w.confidence || 0) >= 35 && (w.text || "").trim().length > 0)
+          .map((w) => ({
+            x: Math.max(0, Math.round(w.bbox.x0)),
+            y: Math.max(0, Math.round(w.bbox.y0)),
+            w: Math.max(1, Math.round(w.bbox.x1 - w.bbox.x0)),
+            h: Math.max(1, Math.round(w.bbox.y1 - w.bbox.y0))
+          }));
+        if (!words.length) return null;
+        const avgH = words.reduce((s, w) => s + w.h, 0) / words.length;
+
+        const cx = crop.getContext("2d", { willReadFrequently: true });
+        const img = cx.getImageData(0, 0, crop.width, crop.height).data;
+        let dark = 0;
+        let total = 0;
+        words.forEach((w) => {
+          const x0 = w.x;
+          const y0 = w.y;
+          const x1 = Math.min(crop.width - 1, w.x + w.w - 1);
+          const y1 = Math.min(crop.height - 1, w.y + w.h - 1);
+          for (let y = y0; y <= y1; y += 1) {
+            for (let x = x0; x <= x1; x += 1) {
+              const i = (y * crop.width + x) * 4;
+              const g = 0.2126 * img[i] + 0.7152 * img[i + 1] + 0.0722 * img[i + 2];
+              if (g < 120) dark += 1;
+              total += 1;
+            }
+          }
+        });
+        const weightScore = total ? (dark / total) * 100 : 0;
+        return { fontSizeProxy: avgH, weightScore };
+      } finally {
+        await worker.terminate();
+      }
+    }
+
+    function compareTextStyle(d, v) {
+      const sizeDiff = Math.abs(d.fontSizeProxy - v.fontSizeProxy);
+      const weightDiff = Math.abs(d.weightScore - v.weightScore);
+      const sizeBase = Math.max(10, Math.min(d.fontSizeProxy, v.fontSizeProxy));
+      const sizeRel = (sizeDiff / sizeBase) * 100;
+      const level = (sizeRel > 18 || weightDiff > 16) ? "danger" : (sizeRel > 8 || weightDiff > 8) ? "warn" : "ok";
+      const text = level === "danger"
+        ? `字号/字重差异较大：字号偏差约 ${sizeDiff.toFixed(1)}px，字重偏差约 ${weightDiff.toFixed(1)}%。`
+        : level === "warn"
+          ? `字号/字重存在偏差：字号偏差约 ${sizeDiff.toFixed(1)}px，字重偏差约 ${weightDiff.toFixed(1)}%。`
+          : `字号/字重基本一致：字号偏差 ${sizeDiff.toFixed(1)}px，字重偏差 ${weightDiff.toFixed(1)}%。`;
+      return [{ level, text }];
+    }
+
+    async function runRuleCheck() {
+      if (!normalizedDesignCanvas || !normalizedDevCanvas) {
+        renderRuleResults([{ level: "warn", text: "请先执行一次主比对，再进行规则走查。" }]);
+        return;
+      }
+      const type = ruleType.value;
+      const limit = getRuleLimit(type);
+      if (designRects.length < limit || devRects.length < limit) {
+        renderRuleResults([{ level: "warn", text: `当前规则需要左右各标注 ${limit} 个区域，请补齐后再执行。` }]);
+        return;
+      }
+
+      if (type === "icon") {
+        const da = cropGrayData(normalizedDesignCanvas, designRects[designRects.length - 1], 72, 72);
+        const db = cropGrayData(normalizedDevCanvas, devRects[devRects.length - 1], 72, 72);
+        const corr = corrScore(da, db);
+        const score = Math.max(0, Math.min(100, ((corr + 1) / 2) * 100));
+        const level = score < 70 ? "danger" : score < 84 ? "warn" : "ok";
+        const text = score < 70
+          ? `Icon 相似度 ${score.toFixed(1)}%，疑似使用了错误图标或样式。`
+          : score < 84
+            ? `Icon 相似度 ${score.toFixed(1)}%，存在可见差异，建议核对描边/填充/比例。`
+            : `Icon 相似度 ${score.toFixed(1)}%，图标基本一致。`;
+        renderRuleResults([{ level, text }]);
+        return;
+      }
+
+      if (type === "radius") {
+        const dr = estimateCornerRadius(normalizedDesignCanvas, designRects[designRects.length - 1]);
+        const vr = estimateCornerRadius(normalizedDevCanvas, devRects[devRects.length - 1]);
+        const diff = Math.abs(dr - vr);
+        const level = diff > 4 ? "danger" : diff > 2 ? "warn" : "ok";
+        const text = level === "danger"
+          ? `圆角差异较大：设计约 ${dr}px，开发约 ${vr}px（差 ${diff}px）。`
+          : level === "warn"
+            ? `圆角存在偏差：设计约 ${dr}px，开发约 ${vr}px（差 ${diff}px）。`
+            : `圆角基本一致：设计约 ${dr}px，开发约 ${vr}px。`;
+        renderRuleResults([{ level, text }]);
+        return;
+      }
+
+      if (type === "text") {
+        renderRuleResults([{ level: "warn", text: "正在进行 OCR 识别，请稍候..." }]);
+        try {
+          const items = await runOCRCompare(designRects[designRects.length - 1], devRects[devRects.length - 1]);
+          renderRuleResults(items);
+        } catch {
+          renderRuleResults([{ level: "warn", text: "OCR 检查执行失败，请重新框选区域后重试。" }]);
+        }
+        return;
+      }
+
+      if (type === "missing") {
+        const items = runMissingExtraCompare(designRects[designRects.length - 1], devRects[devRects.length - 1]);
+        renderRuleResults(items);
+        return;
+      }
+
+      if (type === "spacing_auto") {
+        renderRuleResults([{ level: "warn", text: "正在自动识别文案与输入框，请稍候..." }]);
+        try {
+          const items = await runAutoLabelInputSpacing(designRects[designRects.length - 1], devRects[devRects.length - 1]);
+          renderRuleResults(items);
+        } catch {
+          renderRuleResults([{ level: "warn", text: "自动间距识别失败，请重试或改用手动“组件间距”规则。" }]);
+        }
+        return;
+      }
+
+      if (type === "button_auto") {
+        const d = analyzeButtonStyle(normalizedDesignCanvas, designRects[designRects.length - 1]);
+        const v = analyzeButtonStyle(normalizedDevCanvas, devRects[devRects.length - 1]);
+        if (!d || !v) {
+          renderRuleResults([{ level: "warn", text: "未识别到有效按钮。请重新框选一个更完整的按钮区域。" }]);
+          return;
+        }
+        renderRuleResults(compareButtonStyle(d, v));
+        return;
+      }
+
+      if (type === "text_style") {
+        renderRuleResults([{ level: "warn", text: "正在分析字号和字重，请稍候..." }]);
+        try {
+          const d = await analyzeTextStyle(normalizedDesignCanvas, designRects[designRects.length - 1]);
+          const v = await analyzeTextStyle(normalizedDevCanvas, devRects[devRects.length - 1]);
+          if (!d || !v) {
+            renderRuleResults([{ level: "warn", text: "未识别到有效文本。请框选更清晰文本区域后重试。" }]);
+            return;
+          }
+          renderRuleResults(compareTextStyle(d, v));
+        } catch {
+          renderRuleResults([{ level: "warn", text: "文本样式检测失败，请稍后重试。" }]);
+        }
+        return;
+      }
+
+      const dGap = calcGap(designRects[designRects.length - 2], designRects[designRects.length - 1]);
+      const vGap = calcGap(devRects[devRects.length - 2], devRects[devRects.length - 1]);
+      const gapDiff = Math.abs(dGap.value - vGap.value);
+      const normBase = Math.max(12, Math.min(
+        designRects[designRects.length - 2].h,
+        designRects[designRects.length - 1].h,
+        devRects[devRects.length - 2].h,
+        devRects[devRects.length - 1].h
+      ));
+      const rel = (gapDiff / normBase) * 100;
+      const level = rel > 12 ? "danger" : rel > 6 ? "warn" : "ok";
+      const text = level === "danger"
+        ? `组件间距不一致：设计 ${dGap.value}px，开发 ${vGap.value}px，偏差 ${gapDiff}px（约 ${rel.toFixed(1)}%）。`
+        : level === "warn"
+          ? `组件间距有偏差：设计 ${dGap.value}px，开发 ${vGap.value}px，偏差 ${gapDiff}px（约 ${rel.toFixed(1)}%）。`
+          : `组件间距一致性良好：设计 ${dGap.value}px，开发 ${vGap.value}px。`;
+      renderRuleResults([{ level, text }]);
+    }
+
+    function makeReport(params) {
+      const levelText = params.diffRatio > 0.28 ? "高风险" : params.diffRatio > 0.15 ? "中风险" : "低风险";
+      const modeText = params.mode === "stretch" ? "拉伸到同尺寸（严格比对）" : "等比居中（比例更安全）";
+      const now = new Date();
+      const hotspotLines = params.hotspots.length
+        ? params.hotspots.map((item, idx) => `${idx + 1}. ${item.name}：差异率 ${(item.ratio * 100).toFixed(1)}%，${item.advice}`)
+        : ["未发现明显热点区域。"];
+      const lines = [
+        "【UI走查报告】",
+        `时间：${now.toLocaleString("zh-CN")}`,
+        `对齐模式：${modeText}`,
+        `差异敏感度：${params.threshold}`,
+        "",
+        "【核心指标】",
+        `相似度：${params.score}%`,
+        `差异像素：${fmt(params.diffCount)} / ${fmt(params.pixelCount)}`,
+        `差异占比：${(params.diffRatio * 100).toFixed(2)}%`,
+        `画布尺寸：${params.width} x ${params.height}`,
+        "",
+        "【结论】",
+        `本次走查风险等级：${levelText}`,
+        "",
+        "【重点差异区域（对应热力图编号）】",
+        ...hotspotLines,
+        "",
+        "【问题明细】",
+        ...params.issues.map((item, idx) => `${idx + 1}. [${item.level === "danger" ? "严重" : item.level === "warn" ? "注意" : "正常"}] ${item.text}`),
+        "",
+        "【建议动作】",
+        "1. 先修复“严重”项，再处理“注意”项。",
+        "2. 优先处理热力图中已编号的热点区域。",
+        "3. 复测时固定相同分辨率，避免因缩放造成误差。"
+      ];
+      return lines.join("\n");
+    }
+
+    function getRegionName(blockX, blockY, gx, gy) {
+      const colRatio = (blockX + 0.5) / gx;
+      const rowRatio = (blockY + 0.5) / gy;
+      const horizontal = colRatio < 0.33 ? "左侧" : colRatio > 0.66 ? "右侧" : "中间";
+      const vertical = rowRatio < 0.33 ? "顶部" : rowRatio > 0.66 ? "底部" : "中部";
+      return `${vertical}${horizontal}`;
+    }
+
+    function getRegionAdvice(blockX, blockY, gx, gy) {
+      const rowRatio = (blockY + 0.5) / gy;
+      if (rowRatio < 0.25) return "建议检查导航、标题、顶部按钮与间距。";
+      if (rowRatio > 0.75) return "建议检查底部栏、页脚、底部留白与对齐。";
+      const colRatio = (blockX + 0.5) / gx;
+      if (colRatio < 0.33) return "建议检查左侧信息区、文本对齐与边距。";
+      if (colRatio > 0.66) return "建议检查右侧卡片、按钮尺寸和样式。";
+      return "建议检查主体内容区的排版、间距和组件尺寸。";
+    }
+
+    function drawHotspotAnnotations(ctx, hotspots, blockW, blockH, width, height) {
+      ctx.save();
+      ctx.lineWidth = Math.max(2, Math.round(Math.min(width, height) / 260));
+      ctx.font = `${Math.max(12, Math.round(Math.min(width, height) / 36))}px sans-serif`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      hotspots.forEach((h, idx) => {
+        const x = h.x * blockW;
+        const y = h.y * blockH;
+        const rw = Math.min(blockW, width - x);
+        const rh = Math.min(blockH, height - y);
+        const isHigh = h.ratio > 0.35;
+        ctx.strokeStyle = isHigh ? "#ff5c5c" : "#ffd05e";
+        ctx.fillStyle = isHigh ? "rgba(255,92,92,0.15)" : "rgba(255,208,94,0.12)";
+        ctx.fillRect(x, y, rw, rh);
+        ctx.strokeRect(x, y, rw, rh);
+        const badgeR = Math.max(10, Math.round(Math.min(width, height) / 42));
+        const bx = x + badgeR + 4;
+        const by = y + badgeR + 4;
+        ctx.beginPath();
+        ctx.fillStyle = isHigh ? "#ff5c5c" : "#ffb938";
+        ctx.arc(bx, by, badgeR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#09101b";
+        ctx.fillText(String(idx + 1), bx, by + 1);
+      });
+      ctx.restore();
+    }
+
+    function drawNormalized(ctx, img, w, h, mode) {
+      ctx.clearRect(0, 0, w, h);
+      if (mode === "stretch") {
+        ctx.drawImage(img, 0, 0, w, h);
+        return;
+      }
+      const scale = Math.min(w / img.width, h / img.height);
+      const rw = Math.round(img.width * scale);
+      const rh = Math.round(img.height * scale);
+      const x = Math.floor((w - rw) / 2);
+      const y = Math.floor((h - rh) / 2);
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.drawImage(img, x, y, rw, rh);
+    }
+
+    function runCompare() {
+      if (!(designImg && devImg)) return;
+      const mode = fitMode.value;
+      const t = Number(thresholdInput.value);
+      const maxSide = 1600;
+      let w = Math.max(designImg.width, devImg.width);
+      let h = Math.max(designImg.height, devImg.height);
+      const scale = Math.min(1, maxSide / Math.max(w, h));
+      w = Math.max(16, Math.round(w * scale));
+      h = Math.max(16, Math.round(h * scale));
+
+      const c1 = document.createElement("canvas");
+      const c2 = document.createElement("canvas");
+      c1.width = c2.width = w;
+      c1.height = c2.height = h;
+      const x1 = c1.getContext("2d", { willReadFrequently: true });
+      const x2 = c2.getContext("2d", { willReadFrequently: true });
+      drawNormalized(x1, designImg, w, h, mode);
+      drawNormalized(x2, devImg, w, h, mode);
+      normalizedDesignCanvas = c1;
+      normalizedDevCanvas = c2;
+      syncAuditCanvasSize();
+
+      const d1 = x1.getImageData(0, 0, w, h);
+      const d2 = x2.getImageData(0, 0, w, h);
+      const out = diffCanvas.getContext("2d");
+      diffCanvas.width = w;
+      diffCanvas.height = h;
+      const outData = out.createImageData(w, h);
+
+      const a = d1.data;
+      const b = d2.data;
+      const o = outData.data;
+      const pixelCount = w * h;
+      const hardThreshold = t * 2.55;
+      let diffCount = 0;
+      let totalDelta = 0;
+      let lum1 = 0;
+      let lum2 = 0;
+
+      const gx = 8;
+      const gy = 8;
+      const blockW = Math.ceil(w / gx);
+      const blockH = Math.ceil(h / gy);
+      const blocks = new Array(gx * gy).fill(0);
+      const blockPix = new Array(gx * gy).fill(0);
+
+      for (let i = 0; i < a.length; i += 4) {
+        const r1 = a[i], g1 = a[i + 1], b1 = a[i + 2], al1 = a[i + 3];
+        const r2 = b[i], g2 = b[i + 1], b2 = b[i + 2], al2 = b[i + 3];
+        const dr = Math.abs(r1 - r2);
+        const dg = Math.abs(g1 - g2);
+        const db = Math.abs(b1 - b2);
+        const da = Math.abs(al1 - al2);
+        const delta = (0.3 * dr + 0.59 * dg + 0.11 * db + 0.2 * da);
+        totalDelta += delta;
+        lum1 += (0.2126 * r1 + 0.7152 * g1 + 0.0722 * b1);
+        lum2 += (0.2126 * r2 + 0.7152 * g2 + 0.0722 * b2);
+
+        const p = i / 4;
+        const y = Math.floor(p / w);
+        const x = p - y * w;
+        const bx = Math.min(gx - 1, Math.floor(x / blockW));
+        const by = Math.min(gy - 1, Math.floor(y / blockH));
+        const bi = by * gx + bx;
+        blockPix[bi] += 1;
+
+        const different = delta > hardThreshold;
+        if (different) {
+          diffCount += 1;
+          blocks[bi] += 1;
+          const hot = Math.min(255, Math.round((delta / 255) * 340));
+          o[i] = hot;
+          o[i + 1] = Math.max(0, 210 - Math.round(hot * 0.72));
+          o[i + 2] = Math.max(0, 140 - Math.round(hot * 0.6));
+          o[i + 3] = 255;
+        } else {
+          const g = Math.round((r1 + g1 + b1) / 6 + 110);
+          o[i] = g;
+          o[i + 1] = g;
+          o[i + 2] = g;
+          o[i + 3] = 130;
+        }
+      }
+
+      out.putImageData(outData, 0, 0);
+      const diffRatio = diffCount / pixelCount;
+      const avgDelta = totalDelta / pixelCount;
+      const lumGap = Math.abs(lum1 - lum2) / pixelCount;
+      const score = Math.max(0, Math.min(100, 100 - diffRatio * 70 - (avgDelta / 255) * 30)).toFixed(1);
+
+      scoreText.textContent = `${score}%`;
+      diffPixelText.textContent = `${fmt(diffCount)} / ${fmt(pixelCount)}`;
+      sizeText.textContent = `${w} x ${h}`;
+      downloadBtn.disabled = false;
+      lastDiffReady = true;
+
+      const issues = [];
+      if (diffRatio > 0.28) {
+        issues.push({ level: "danger", text: "整体视觉差异较大，建议优先检查主布局、组件位置和关键间距。" });
+      } else if (diffRatio > 0.15) {
+        issues.push({ level: "warn", text: "视觉差异中等，间距、尺寸或样式存在多处明显偏差。" });
+      } else {
+        issues.push({ level: "ok", text: "整体差异较低，大部分区域与设计稿保持一致。" });
+      }
+
+      if (lumGap > 16) {
+        issues.push({ level: "warn", text: "全局亮度或色调差异明显，建议检查色值、透明度和叠加层。" });
+      }
+
+      const hotspots = [];
+      for (let i = 0; i < blocks.length; i += 1) {
+        const ratio = blockPix[i] ? blocks[i] / blockPix[i] : 0;
+        if (ratio > 0.12) {
+          const x = i % gx;
+          const y = Math.floor(i / gx);
+          hotspots.push({ ratio, x, y });
+        }
+      }
+      hotspots.sort((m, n) => n.ratio - m.ratio);
+      const topHotspots = hotspots.slice(0, 4).map((h) => {
+        const name = getRegionName(h.x, h.y, gx, gy);
+        const advice = getRegionAdvice(h.x, h.y, gx, gy);
+        return { ...h, name, advice };
+      });
+      drawHotspotAnnotations(out, topHotspots, blockW, blockH, w, h);
+      modalDiffImage.src = diffCanvas.toDataURL("image/png");
+
+      topHotspots.forEach((h, idx) => {
+        const lv = h.ratio > 0.35 ? "danger" : "warn";
+        issues.push({
+          level: lv,
+          text: `热点 #${idx + 1}（${h.name}）差异率 ${(h.ratio * 100).toFixed(1)}%，${h.advice}`
+        });
+      });
+
+      if (issues.length === 1) {
+        issues.push({ level: "ok", text: "未检测到明显集中热点，剩余差异多为轻微像素级变化。" });
+      }
+      renderIssueList(issues);
+      latestReport = makeReport({
+        mode,
+        threshold: t,
+        score,
+        diffCount,
+        pixelCount,
+        diffRatio,
+        width: w,
+        height: h,
+        issues,
+        hotspots: topHotspots
+      });
+      reportContent.textContent = latestReport;
+    }
+
+    designInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        designImg = await loadAsImage(file);
+        designPreview.src = designImg.src;
+        designMeta.textContent = `${file.name} | ${designImg.width} x ${designImg.height}`;
+      } catch {
+        designImg = null;
+        designMeta.textContent = "无法读取该图片文件。";
+      }
+      updateReadyState();
+    });
+
+    devInput.addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        devImg = await loadAsImage(file);
+        devPreview.src = devImg.src;
+        devMeta.textContent = `${file.name} | ${devImg.width} x ${devImg.height}`;
+      } catch {
+        devImg = null;
+        devMeta.textContent = "无法读取该图片文件。";
+      }
+      updateReadyState();
+    });
+
+    captureDesignBtn.addEventListener("click", async () => {
+      await handleCapture("design");
+    });
+
+    captureDevBtn.addEventListener("click", async () => {
+      await handleCapture("dev");
+    });
+
+    thresholdInput.addEventListener("input", () => {
+      thresholdValue.textContent = thresholdInput.value;
+      updateSensitivityNote();
+      if (lastDiffReady) runCompare();
+    });
+    fitMode.addEventListener("change", () => { if (designImg && devImg) runCompare(); });
+    ruleType.addEventListener("change", () => {
+      designRects = [];
+      devRects = [];
+      updateAuditHelp();
+      redrawAuditCanvas("design");
+      redrawAuditCanvas("dev");
+      renderRuleResults([{ level: "ok", text: "规则已切换，请重新标注后执行检查。" }]);
+    });
+
+    compareBtn.addEventListener("click", runCompare);
+
+    downloadBtn.addEventListener("click", () => {
+      if (!lastDiffReady) return;
+      const a = document.createElement("a");
+      a.href = diffCanvas.toDataURL("image/png");
+      a.download = "UI差异热力图.png";
+      a.click();
+    });
+
+    copyReportBtn.addEventListener("click", async () => {
+      if (!latestReport) return;
+      try {
+        await navigator.clipboard.writeText(latestReport);
+        copyReportBtn.textContent = "已复制";
+        setTimeout(() => { copyReportBtn.textContent = "复制报告"; }, 1200);
+      } catch {
+        copyReportBtn.textContent = "复制失败";
+        setTimeout(() => { copyReportBtn.textContent = "复制报告"; }, 1200);
+      }
+    });
+
+    clearMarksBtn.addEventListener("click", () => {
+      designRects = [];
+      devRects = [];
+      redrawAuditCanvas("design");
+      redrawAuditCanvas("dev");
+      renderRuleResults([{ level: "ok", text: "已清空标注，请重新框选目标区域。" }]);
+    });
+
+    runRuleBtn.addEventListener("click", runRuleCheck);
+
+    diffCanvas.addEventListener("click", () => {
+      if (!lastDiffReady) return;
+      diffModal.classList.add("open");
+      diffModal.setAttribute("aria-hidden", "false");
+    });
+
+    closeModalBtn.addEventListener("click", () => {
+      diffModal.classList.remove("open");
+      diffModal.setAttribute("aria-hidden", "true");
+    });
+
+    diffModal.addEventListener("click", (event) => {
+      if (event.target === diffModal) {
+        diffModal.classList.remove("open");
+        diffModal.setAttribute("aria-hidden", "true");
+      }
+    });
+
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && diffModal.classList.contains("open")) {
+        diffModal.classList.remove("open");
+        diffModal.setAttribute("aria-hidden", "true");
+      }
+    });
+
+    attachDrawHandlers(designAuditCanvas, "design");
+    attachDrawHandlers(devAuditCanvas, "dev");
+    updateAuditHelp();
+    updateSensitivityNote();
+  </script>
+</body>
+</html>
