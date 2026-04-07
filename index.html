@@ -492,8 +492,8 @@
         <div>
           <label for="fitMode">对齐模式</label>
           <select id="fitMode">
-            <option value="stretch">拉伸到同尺寸（严格比对）</option>
-            <option value="contain">等比居中（比例更安全）</option>
+            <option value="contain" selected>等比居中（截图推荐）</option>
+            <option value="stretch">拉伸到同尺寸（仅同分辨率推荐）</option>
           </select>
         </div>
         <div>
@@ -504,7 +504,7 @@
         <button id="compareBtn" class="btn-primary" disabled>开始比对</button>
         <button id="downloadBtn" class="btn-secondary" disabled>导出差异图 PNG</button>
       </div>
-      <p class="hint">提示：两张图比例差异较大时，建议使用“等比居中”。</p>
+      <p class="hint">提示：截图对比默认建议“等比居中（截图推荐）”；只有同分辨率、同视口时再用“拉伸到同尺寸”。</p>
     </section>
 
     <section class="panel">
@@ -1623,7 +1623,7 @@
 
     function makeReport(params) {
       const levelText = params.diffRatio > 0.28 ? "高风险" : params.diffRatio > 0.15 ? "中风险" : "低风险";
-      const modeText = params.mode === "stretch" ? "拉伸到同尺寸（严格比对）" : "等比居中（比例更安全）";
+      const modeText = params.mode === "stretch" ? "拉伸到同尺寸（仅同分辨率推荐）" : "等比居中（截图推荐）";
       const now = new Date();
       const hotspotLines = params.hotspots.length
         ? params.hotspots.map((item, idx) => `${idx + 1}. ${item.name}：差异率 ${(item.ratio * 100).toFixed(1)}%，${item.advice}`)
